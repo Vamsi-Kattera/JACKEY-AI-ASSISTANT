@@ -1,4 +1,4 @@
-# 🧠 Jackey – Personal AI Voice Assistant (v2.0)
+# 🧠 Jackey – Personal AI Voice Assistant (v1.0)
 
 Jackey is an AI-powered desktop voice assistant built in Python that can:
 - Talk naturally using Google Gemini 2.0 API
@@ -16,3 +16,4 @@ Jackey is an AI-powered desktop voice assistant built in Python that can:
 ## 🛠️ Setup
 ```bash
 pip install -r requirements.txt
+
