@@ -15,30 +15,21 @@ import struct
 import threading
 import pvporcupine
 import sounddevice as sd
-
 #import time
 # time.sleep(1)
-
-
 # -------------------- LOGGING --------------------
 logging.basicConfig(filename='jackey.log', level=logging.INFO)
 logging.info("Jackey started successfully.")
-
 load_dotenv()
-
 # -------------------- CONFIG --------------------
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 WEATHER_API_KEY = os.getenv("WEATHER_API_KEY")
-
+PICOVOICE_API_KEY = os.getenv("PICOVOICE_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
-
 MEMORY_FILE = "jackey_memory.json"
 MAX_HISTORY = 200  # recent conversation limit
-
 conversation_active = False  # Flag to track if in conversation mode
 silent_mode = False  # stays quiet until wake word is spoken again
-
-
 # -------------------- MEMORY SYSTEM --------------------
 def load_memory():
     if os.path.exists(MEMORY_FILE):
@@ -48,16 +39,13 @@ def load_memory():
         except:
             return {"tasks": [], "history": []}
     return {"tasks": [], "history": []}
-
 def save_memory(memory):
     with open(MEMORY_FILE, "w") as f:
         json.dump(memory, f, indent=4)
-
 def remember_task(memory, task):
     memory["tasks"].append(task)
     save_memory(memory)
     speak(f"Got it Brother, I’ll remember that you asked me to {task}.")
-
 def list_tasks(memory):
     if not memory["tasks"]:
         speak("You don't have any tasks right now.")
@@ -65,24 +53,20 @@ def list_tasks(memory):
         speak("Here are your tasks:")
         for i, t in enumerate(memory["tasks"], 1):
             speak(f"{i}. {t}")
-
 def clear_tasks(memory):
     memory["tasks"].clear()
     save_memory(memory)
     speak("All your tasks have been cleared, Brother.")
-
 def remember_conversation(memory, user_input, response):
     memory["history"].append({"user": user_input, "jackey": response})
     if len(memory["history"]) > MAX_HISTORY:
         memory["history"].pop(0)
     save_memory(memory)
-
 def forget_all(memory):
     memory["tasks"] = []
     memory["history"] = []
     save_memory(memory)
     speak("Memory cleared, Brother. I forgot everything we discussed.")
-
 # -------------------- TTS FUNCTION --------------------
 def speak(text):
     print(f"JACKEY: {text}")
@@ -104,14 +88,12 @@ def speak(text):
         engine.stop()
     except Exception as e:
         print(f"(Voice Error): {e}")
-
 def stop_speaking_now():
     try:
         engine = pyttsx3.init()
         engine.stop()
     except:
         pass
-
 # -------------------- LISTEN FUNCTION --------------------
 def listen():
     r = sr.Recognizer()
@@ -129,7 +111,6 @@ def listen():
     except sr.RequestError:
         speak("Speech recognition service is unavailable.")
         return ""
-
 # -------------------- GEMINI --------------------
 def ask_gemini(prompt, memory=None):
     if not prompt.strip():
@@ -147,14 +128,11 @@ def ask_gemini(prompt, memory=None):
     except Exception as e:
         print(f"Gemini API Error: {e}")
         return "Sorry Brother, I couldn't reach the AI service right now."
-
 # -------------------- UTILITIES --------------------
 def get_time():
     return datetime.datetime.now().strftime("%I:%M %p")
-
 def get_date():
     return datetime.datetime.now().strftime("%A, %d %B %Y")
-
 def get_weather(city="London"):
     try:
         url = f"http://api.openweathermap.org/data/2.5/weather?q={city}&appid={WEATHER_API_KEY}&units=metric"
@@ -167,7 +145,6 @@ def get_weather(city="London"):
             return "I couldn't fetch the weather right now."
     except Exception:
         return "Sorry, something went wrong while checking the weather."
-
 # -------------------- APP LAUNCHER --------------------
 def open_app(app_name):
     global conversation_active
@@ -212,19 +189,16 @@ def open_app(app_name):
     except Exception:
         speak("Something went wrong while opening that.")
         conversation_active = False
-
 # -------------------- WEB SEARCH --------------------
 def search_web(query):
     global conversation_active
     speak(f"Searching for {query}")
     webbrowser.open(f"https://www.google.com/search?q={query}")
     conversation_active = False  # go back to sleep after action
-
 # -------------------- WAKE WORD --------------------
 def on_wake():
     global conversation_active, silent_mode
     stop_speaking_now()
-
     # If Jackey was previously quiet, this brings him back
     if silent_mode:
         silent_mode = False
@@ -233,48 +207,37 @@ def on_wake():
     else:
         conversation_active = True
         speak("Yes Brother?")
-
     # Conversation loop
     while conversation_active:
         command = listen()
         if not command:
             continue
-
         # BASIC INFO
         if "time" in command:
             speak(f"The time is {get_time()}")
-
         elif "date" in command or "today" in command:
             speak(f"Today is {get_date()}")
-
         elif "weather" in command:
             speak("Which city?")
             city = listen()
             if city:
                 speak(get_weather(city))
-
         elif "open" in command:
             open_app(command)
             break  # exit conversation after action
-
         elif "search" in command:
             query = command.replace("search", "").strip()
             search_web(query)
             break
-
         elif "remember" in command:
             task = command.replace("remember", "").strip()
             remember_task(memory, task)
-
         elif "my tasks" in command or "list tasks" in command:
             list_tasks(memory)
-
         elif "clear tasks" in command:
             clear_tasks(memory)
-
         elif "forget everything" in command or "clear memory" in command:
             forget_all(memory)
-
         elif "show memory" in command or "what did i tell you" in command:
             if memory["tasks"]:
                 speak("You asked me to remember:")
@@ -282,49 +245,40 @@ def on_wake():
                     speak(t)
             else:
                 speak("You didn't tell me to remember anything yet.")
-        
         elif "quiet" in command or "silence" in command or "be quiet" in command:
             speak("Okay Brother, I’ll stay quiet until you call me again.")
             conversation_active = False
             silent_mode = True
             break
-
         else:
             reply = ask_gemini(command, memory)
             speak(reply)
             remember_conversation(memory, command, reply)
-
 # Load API key from environment
-PICOVOICE_API_KEY = os.getenv("PICOVOICE_API_KEY")
-
 if not PICOVOICE_API_KEY:
     raise ValueError("Picovoice API key not found! Please add it to your .env file.")
-
 porcupine = pvporcupine.create(
     access_key=PICOVOICE_API_KEY,
     keyword_paths=["brother_jackey.ppn"]
 )
-
 def audio_callback(indata, frames, time_info, status):
     if status:
         print(status)
-    pcm = (indata[:, 0] * 32768).astype('int16')  # convert float32 to int16
+    pcm = (indata[:, 0] * 32768).astype('int16')
     if len(pcm) == porcupine.frame_length:
         result = porcupine.process(pcm)
         if result >= 0:
             on_wake()
-
 def start_wake_word_listener():
     threading.Thread(
         target=lambda: sd.InputStream(
             callback=audio_callback,
             channels=1,
             samplerate=porcupine.sample_rate,
-            blocksize=porcupine.frame_length  # <-- add this
+            blocksize=porcupine.frame_length 
         ).start(),
         daemon=True
     ).start()
-
 # -------------------- MAIN --------------------
 if __name__ == "__main__":
     #time.sleep(1)  # wait for system to stabilize
